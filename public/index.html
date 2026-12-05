@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卖期权机会扫描器 · 马一喵</title>
+<meta name="description" content="Cash-Secured Put · Covered Call · Credit Spread · 配置为纲，守护财富">
+<link rel="icon" type="image/jpeg" href="https://mayimiao.com/images/og-wx-v2.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ===== Top nav (sticky, 同主站简化版) ===== -->
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="https://mayimiao.com" class="nav-brand">
+      <span class="brand-text">马一喵</span>
+      <span class="brand-divider">/</span>
+      <span class="brand-tool">期权扫描器</span>
+    </a>
+    <div class="nav-right">
+      <span class="user-email" id="userEmail" hidden></span>
+      <button class="btn btn-ghost btn-sm" id="btnLogout" hidden>退出</button>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+
+  <!-- ===== Header ===== -->
+  <header class="page-header">
+    <div class="header-row">
+      <div>
+        <h1 class="page-title">卖期权机会扫描器</h1>
+        <p class="page-subtitle">Cash-Secured Put · Covered Call · Credit Spread</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-primary" id="btnRefreshCurrent" title="只重扫当前可见 ticker × 选中 chip 档">刷新当前</button>
+        <button class="btn btn-ghost" id="btnRefreshAll" title="扫所有 8 档 DTE × 全部股票">全量重扫</button>
+      </div>
+    </div>
+    <div class="header-meta">
+      <span class="data-source">数据源：老虎 OpenAPI · 实时</span>
+      <span class="freshness" id="freshness">数据加载中…</span>
+    </div>
+  </header>
+
+  <!-- ===== Strategy selector (segmented) ===== -->
+  <div class="strategy-selector" role="tablist">
+    <button class="strategy-btn active" data-strategy="csp" role="tab">现金担保卖看跌</button>
+    <button class="strategy-btn" data-strategy="covered_call" role="tab">备兑卖看涨</button>
+    <button class="strategy-btn" data-strategy="bull_put_spread" role="tab">牛市看跌价差</button>
+    <button class="strategy-btn" data-strategy="bear_call_spread" role="tab">熊市看涨价差</button>
+  </div>
+  <p class="strategy-subtitle" id="strategySubtitle"></p>
+
+  <!-- ===== Disclaimer ===== -->
+  <aside class="disclaimer">
+    <strong>免责声明</strong>：本工具仅供数据展示和研究参考，<strong>不构成任何投资建议</strong>。
+    期权交易存在重大亏损风险，决策前请咨询持牌投资顾问。
+  </aside>
+
+  <!-- ===== DTE chips ===== -->
+  <div class="dte-chips" id="dteChips" role="group" aria-label="产品周期">
+    <span class="chips-label">产品周期</span>
+    <button class="chip active" data-dte="7">1周</button>
+    <button class="chip active" data-dte="14">2周</button>
+    <button class="chip active" data-dte="30">1月</button>
+    <button class="chip active" data-dte="45">45天</button>
+    <button class="chip active" data-dte="60">2月</button>
+    <button class="chip active" data-dte="90">3月</button>
+    <button class="chip active" data-dte="180">半年</button>
+    <button class="chip active" data-dte="365">1年</button>
+  </div>
+
+  <!-- ===== Layout: sidebar + content ===== -->
+  <div class="layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <section class="filter-group">
+        <h3>筛选</h3>
+        <div class="filter">
+          <label class="filter-label">
+            <span>出险概率上限</span>
+            <span class="filter-value" id="maxDeltaValue">30%</span>
+          </label>
+          <input type="range" min="0" max="0.7" step="0.05" value="0.30" id="maxDelta">
+        </div>
+        <div class="filter">
+          <label class="filter-label">
+            <span>最低年化收益</span>
+            <span class="filter-value" id="minAnnualizedValue">5%</span>
+          </label>
+          <input type="range" min="0" max="0.5" step="0.01" value="0.05" id="minAnnualized">
+        </div>
+        <div class="filter">
+          <label class="filter-label">
+            <span>最低持仓量 OI</span>
+            <span class="filter-value" id="minOIValue">100</span>
+          </label>
+          <input type="range" min="0" max="2000" step="50" value="100" id="minOI">
+        </div>
+        <div class="filter">
+          <label class="filter-label">排序方式</label>
+          <select id="sortBy">
+            <option value="safe_yield">安全垫内最高年化（推荐）</option>
+            <option value="annualized">纯年化高→低</option>
+            <option value="prob_assign">出险概率低→高</option>
+            <option value="ratio">性价比（年化 ÷ 出险）</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="filter-group">
+        <h3>自选股</h3>
+        <p class="caption" id="symbolsCaption">股票库准备中…</p>
+        <div class="search-wrapper">
+          <input type="text" id="symbolSearch" placeholder="代码或公司名（如 AAPL、Apple）" autocomplete="off">
+          <div class="search-results" id="searchResults" hidden></div>
+        </div>
+        <div class="watchlist" id="watchlist">
+          <p class="caption">（自选股为空）</p>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Main content -->
+    <section class="content">
+      <!-- Pool tabs -->
+      <div class="pool-tabs" role="tablist">
+        <button class="pool-tab" data-pool="market" role="tab">全市场</button>
+        <button class="pool-tab" data-pool="watchlist" role="tab">我的自选 <span id="watchCount">(0)</span></button>
+        <button class="pool-tab active" data-pool="merged" role="tab">合并 ★</button>
+      </div>
+
+      <h2 class="results-heading"><span id="resultsCount">—</span> 条命中机会</h2>
+
+      <div class="cards" id="cardsContainer" aria-live="polite">
+        <p class="loading">加载中…</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== Footer ===== -->
+  <footer class="page-footer">
+    <p class="footnote">
+      <strong>指标说明</strong>：
+      「年化收益」=（净保费 ÷ 占用资金）×（365 ÷ 剩余天数）；
+      「出险概率」≈ |Delta|（风险中性概率，仅近似参考）；
+      「占用资金」= 接货价 × 100；
+      「接货成本」= 接货价 − 保险费（被行权后的实际持有价）。
+    </p>
+    <p class="footnote">数据来源：老虎 OpenAPI（实时）。本工具不构成投资建议，下单请以券商实时报价为准。</p>
+    <p class="footnote-credit">© 马一喵 · <a href="https://mayimiao.com">配置为纲，守护财富</a></p>
+  </footer>
+
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

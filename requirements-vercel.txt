@@ -1,0 +1,4 @@
+# Vercel deployment dependencies (subset of requirements.txt).
+# Excludes streamlit/uvicorn/fastapi (not used in serverless functions).
+# tigeropen excluded because refresh is disabled on Vercel.
+python-dotenv>=1.0.0

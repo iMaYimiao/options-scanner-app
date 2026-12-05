@@ -1,0 +1,31 @@
+# ============== Secrets ==============
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+*.pem
+*.key
+private_key*
+*.properties
+tiger_openapi_config*
+secrets.toml
+.streamlit/secrets.toml
+
+# ============== 数据 ==============
+# 只保留裁剪后的样本；完整快照不入库
+data/*.json
+!data/samples/
+
+# ============== 运行产物 ==============
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+node_modules/
+.vercel
+.DS_Store
+*.log

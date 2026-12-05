@@ -1,0 +1,26 @@
+# Streamlit theme — 匹配 mayimiao.com 文人风
+# Reference: ~/Desktop/WORK2026/iMaYimiao.github.io/css/style.css
+
+[theme]
+base = "light"
+
+# 主色：mayimiao 金橙
+primaryColor = "#E87E28"
+
+# 背景：米白
+backgroundColor = "#FAFAF9"
+secondaryBackgroundColor = "#F2EFE8"
+
+# 文本：深褐
+textColor = "#0C0A09"
+
+# 字体：sans serif（实际字体通过 CSS @font-face 注入 AlibabaPuHuiTi）
+font = "sans serif"
+
+[server]
+# Serve files in ./static/ at /app/static/<file>
+# Used for self-hosted webfonts (AlibabaPuHuiTi3)
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false

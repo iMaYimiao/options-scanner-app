@@ -1,0 +1,96 @@
+name: Daily Scrape (Tiger options data → Vercel)
+
+# 每天美东 21:00（=北京时间次日 9:00）触发，避开美股交易时段。
+# 完整扫描 4 策略 × 8 DTE bucket 约 60-80 分钟。
+# 跑完后 commit data/ 改动到主分支 → Vercel auto-deploy 拉新数据。
+on:
+  schedule:
+    # 02:17 UTC = BJ 10:17. 错开整点（GitHub Actions 高负载时段会丢 cron 任务，
+    # 官方文档明确警告 "High load times include the start of every hour"）。
+    - cron: "17 2 * * 1-6"   # Mon-Sat（北京时间 周二-周日）
+  workflow_dispatch:        # 允许手动触发
+    inputs:
+      strategy:
+        description: '策略 (留空=全部 4 个，或 csp / covered_call / bull_put_spread / bear_call_spread)'
+        required: false
+        default: 'all'
+
+permissions:
+  contents: write           # 让 commit 数据到 repo
+
+concurrency:
+  # 同一时间最多一次 scrape，避免并发跑老虎 API 限频
+  group: daily-scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Restore Tiger private key
+        env:
+          TIGER_PRIVATE_KEY_B64: ${{ secrets.TIGER_PRIVATE_KEY_B64 }}
+        run: |
+          mkdir -p secrets
+          echo "$TIGER_PRIVATE_KEY_B64" | base64 -d > secrets/private_key.pem
+          chmod 600 secrets/private_key.pem
+          echo "TIGER_PRIVATE_KEY_PATH=$(pwd)/secrets/private_key.pem" >> $GITHUB_ENV
+
+      - name: Run scraper
+        env:
+          DATA_SOURCE: tiger
+          TIGER_ID: ${{ secrets.TIGER_ID }}
+          TIGER_ACCOUNT: ${{ secrets.TIGER_ACCOUNT }}
+          TIGER_LICENSE: ${{ secrets.TIGER_LICENSE }}
+          TIGER_QUOTE_TYPE: delayed
+        run: |
+          STRATEGY="${{ github.event.inputs.strategy || 'all' }}"
+          echo "Running scraper with strategy=$STRATEGY"
+          python scraper.py --strategy "$STRATEGY"
+
+      - name: Wipe private key
+        if: always()
+        run: rm -rf secrets
+
+      - name: Commit fresh data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # -f to bypass any defensive gitignore rules (data/snapshot_*.json must commit)
+          git add -f data/snapshot_*.json
+          if git diff --cached --quiet; then
+            echo "No data changes, skipping commit"
+            exit 0
+          fi
+          TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
+          git commit -m "chore(data): daily scrape $TIMESTAMP"
+          # Scrape 跑了 60+ 分钟，期间可能有别的 commit 推到 main。
+          # 用 --rebase --autostash 把数据 commit 安全地接到最新 main 之上，再 push。
+          # 重试 3 次以应对极端竞态。
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push origin main && exit 0
+            echo "Push attempt $i failed, refetching..."
+            sleep 5
+          done
+          echo "Failed to push after 3 attempts"
+          exit 1

@@ -1,0 +1,19 @@
+# ============== Local dev dependencies ==============
+# 本地完整开发环境（包括 Streamlit、scraper 调老虎 API、dev_server 模拟 Vercel）
+# 用法: pip install -r requirements-dev.txt
+-r requirements.txt
+
+# Tiger API + 行情计算
+tigeropen>=3.3.0
+yfinance>=0.2.40
+pandas>=2.0.0
+numpy>=1.24.0
+scipy>=1.11.0
+
+# Streamlit 本地原型
+streamlit>=1.30.0
+streamlit-searchbox>=0.1.16
+
+# Local dev server (mirrors Vercel API)
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0

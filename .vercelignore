@@ -1,0 +1,51 @@
+# ============== Vercel deployment exclusions ==============
+# Keep deployment slim (Vercel free tier ≤ 100MB compressed)
+
+# Python virtual env (huge, not needed)
+.venv/
+venv/
+
+# Streamlit-only static (Vercel serves from public/ instead)
+static/
+
+# Streamlit + scraper-only files (not needed in Vercel runtime)
+app.py
+streamlit_app.py
+scraper.py
+.streamlit/
+
+# Sensitive — NEVER deploy
+.env
+.env.local
+*.pem
+*.key
+private_key*
+*.properties
+tiger_openapi_config*
+
+# Watchlist files (server-side state, persisted via runtime not deploy)
+data/watchlists/
+
+# Editor / OS / cache
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+.idea/
+
+# Plans/docs (huge)
+.claude/
+memory/
+docs/
+
+# Git
+.git/
+.github/
+
+# Run scripts (Mac-only)
+run_app.sh
+run_scraper.sh
+com.mym.options.plist
+
+# Dev server (Vercel uses api/*.py serverless instead)
+dev_server.py

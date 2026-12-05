@@ -1,0 +1,5 @@
+# ============== Vercel deployment dependencies (slim) ==============
+# api/*.py serverless 函数只用 stdlib + dotenv，避免 500MB lambda 限制。
+# pandas/numpy/scipy/streamlit/tigeropen 等只在本地（scraper、dev_server、Streamlit app）需要 →
+# 见 requirements-dev.txt
+python-dotenv>=1.0.0

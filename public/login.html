@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 · 卖期权机会扫描器 · 马一喵</title>
+<link rel="icon" type="image/jpeg" href="https://mayimiao.com/images/og-wx-v2.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
+  .login-card {
+    width: 100%; max-width: 420px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 40px 36px;
+    box-shadow: var(--shadow-md);
+    position: relative;
+  }
+  .login-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: linear-gradient(to right, transparent, var(--gold), transparent);
+  }
+  .login-brand {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .login-brand .name {
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    color: var(--gold-soft);
+    letter-spacing: 0.02em;
+  }
+  .login-brand .sub {
+    font-size: 13px; color: var(--text-dim);
+    letter-spacing: 0.06em;
+    margin-top: 4px;
+  }
+  .login-card h1 {
+    font-size: 1.2rem; font-weight: 500;
+    color: var(--text);
+    margin-bottom: 6px;
+    text-align: center;
+  }
+  .login-card .login-hint {
+    font-size: 13px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .login-form { display: flex; flex-direction: column; gap: 14px; }
+  .login-form label {
+    font-size: 12px; color: var(--text-dim);
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+  }
+  .login-form input[type="password"] {
+    padding: 12px 14px;
+    font-size: 15px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    width: 100%;
+    transition: all var(--transition);
+  }
+  .login-form input[type="password"]:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px var(--gold-glow);
+    background: var(--bg-card);
+  }
+  .login-form .btn {
+    margin-top: 6px;
+    width: 100%;
+    justify-content: center;
+    padding: 12px 20px;
+    font-size: 14px;
+  }
+  .login-error {
+    padding: 10px 12px;
+    background: rgba(184, 74, 42, 0.08);
+    border: 1px solid rgba(184, 74, 42, 0.2);
+    border-radius: 8px;
+    color: var(--warn);
+    font-size: 13px;
+    display: none;
+  }
+  .login-error.show { display: block; }
+  .login-footer {
+    margin-top: 24px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-faint);
+    letter-spacing: 0.02em;
+  }
+  .login-footer a { color: inherit; }
+  .login-footer a:hover { color: var(--gold); }
+</style>
+</head>
+<body>
+
+<main class="login-card">
+  <div class="login-brand">
+    <div class="name">马一喵</div>
+    <div class="sub">配置为纲，守护财富</div>
+  </div>
+
+  <h1>卖期权机会扫描器</h1>
+  <p class="login-hint">请输入访问密码</p>
+
+  <form class="login-form" id="loginForm">
+    <div>
+      <label for="password">密码</label>
+      <input type="password" id="password" autocomplete="current-password"
+             placeholder="••••••••" required autofocus>
+    </div>
+    <div class="login-error" id="loginError"></div>
+    <button type="submit" class="btn btn-primary" id="loginBtn">登录</button>
+  </form>
+
+  <p class="login-footer">
+    © 马一喵 · <a href="https://mayimiao.com">mayimiao.com</a>
+  </p>
+</main>
+
+<script>
+(async () => {
+  // 已登录就直接跳转 /options
+  try {
+    const me = await fetch('/api/auth/me').then(r => r.json());
+    if (me.authenticated) location.replace('/options');
+  } catch {}
+
+  const form = document.getElementById('loginForm');
+  const btn = document.getElementById('loginBtn');
+  const err = document.getElementById('loginError');
+  const input = document.getElementById('password');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    err.classList.remove('show');
+    err.textContent = '';
+    btn.disabled = true;
+    btn.textContent = '验证中...';
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: input.value }),
+      });
+      if (res.ok) {
+        // 登录成功 → 跳转
+        const next = new URLSearchParams(location.search).get('next') || '/options';
+        location.replace(next);
+        return;
+      }
+      let msg = '密码错误';
+      try {
+        const j = await res.json();
+        if (j.detail === 'wrong_password' || j.error === 'wrong_password') msg = '密码错误';
+        else if (j.detail === 'missing_password' || j.error === 'missing_password') msg = '请输入密码';
+        else if (j.detail) msg = j.detail;
+      } catch {}
+      err.textContent = msg;
+      err.classList.add('show');
+      input.select();
+    } catch (e) {
+      err.textContent = '网络错误，请稍后重试';
+      err.classList.add('show');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '登录';
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

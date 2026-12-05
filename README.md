@@ -1,5 +1,7 @@
 # 卖期权机会扫描器
 
+<img src="./assets/banner.svg" width="100%" alt="banner" />
+
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![License](https://img.shields.io/badge/license-MIT-2EA44F?style=flat-square)
 
 > 把「卖 Put」翻译成「卖保险」：一眼看到 **接货价 / 出险概率 / 年化收益 / 占用资金** 四个数。
